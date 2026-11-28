@@ -89,7 +89,7 @@ def main(  # noqa: WPS216
         rtn_val = app.manage_rules()
     except ValueError as ex:
         rtn_val = 1
-        print(f"{datetime.now().astimezone()} - {ex}", file=sys.stderr)
+        print(f"{datetime.now().astimezone()} - {ex}", file=sys.stderr)  # noqa: WPS221
         if debug:
             print("-" * 60)
             traceback.print_exc(file=sys.stdout)
