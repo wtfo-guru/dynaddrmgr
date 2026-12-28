@@ -1,30 +1,23 @@
 #!/usr/bin/env just --justfile
-# boiler_plate: justfile/justfile.poetry
+# boiler_plate: justfile/justfile.uv
 # sync: true
 # version: 2
 
 dir_path := "src"
 src_path := shell('test -d $1 && echo "src" || echo "."', dir_path)
 
-# use these when not testing < python 3.11
 PROJECT_NAME := `python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['name'])"`
 PROJECT_VERSION := `python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])"`
-# use these when testing < python 3.11
-# PROJECT_NAME := shell("grep ^name pyproject.toml | head -1 | awk '{print $NF}' | tr -d '\"'")
-# PROJECT_VERSION := shell("grep ^version pyproject.toml | head -1 | awk '{print $NF}' | tr -d '\"'")
 PACKAGE_BASE := shell('echo $1 | tr "-" "_"', PROJECT_NAME)
 PACKAGE_DIR := shell('echo $1/$2', src_path, PACKAGE_BASE)
 BUMP_VERSION := `grep ^current_version .bumpversion.cfg | awk '{print $NF}'`
-# CONST_VERSION := shell("grep '^VERSION' $1/constants.py | awk '{print $NF}'", PACKAGE_DIR)
-CONST_VERSION := shell("if [ -f \"$1/constants.py\" ]; then v=$(grep '^VERSION' \"$1/constants.py\" | awk '{print $NF}'); fi; echo \"${v:-$2}\"", PACKAGE_DIR, PROJECT_VERSION)
-# TEST_FILES := './tests/**/*.py'
-TEST_FILES := "./tests/*.py"
+CONST_VERSION := shell("grep '^VERSION' $1/constants.py | awk '{print $NF}'", PACKAGE_DIR)
+TEST_FILES := shell('echo ./tests/**.py')
 
 # hello is recipe's name
 vars:
   @echo "PROJECT_NAME: {{PROJECT_NAME}}"
   @echo "PROJECT_VERSION: {{PROJECT_VERSION}}"
-  @echo "PACKAGE_BASE: {{PACKAGE_BASE}}"
   @echo "PACKAGE_DIR: {{PACKAGE_DIR}}"
   @echo "BUMP_VERSION: {{BUMP_VERSION}}"
   @echo "CONST_VERSION: {{CONST_VERSION}}"
@@ -48,7 +41,7 @@ changelog-check:
   error() { echo "$@" >&2 ; exit 1; }
   if echo "{{PROJECT_VERSION}}" | grep -q "dev"; then
     error "Cannot pull request when dev version"
-  elif ! grep -qP "^## \[{{PROJECT_VERSION}}\] - \d\d\d\d-\d\d-\d\d\$" CHANGELOG.md; then
+  elif ! grep -q "{{PROJECT_VERSION}}" CHANGELOG.md; then
     error "No changelog entry for {{PROJECT_VERSION}}"
   elif grep -q "Unreleased" CHANGELOG.md; then
     error "Unreleased section in CHANGELOG.md"
@@ -56,25 +49,23 @@ changelog-check:
     echo "Changelog entry found for {{PROJECT_VERSION}}"
   fi
 
-ruff:
-  #!/usr/bin/env bash
-  if command -v black 2>&1> /dev/null ; then
-    black {{PACKAGE_DIR}}
-  fi
-  poetry run ruff check --fix {{PACKAGE_DIR}} {{TEST_FILES}}
+black:
+	@uv run black {{PACKAGE_DIR}} {{TEST_FILES}}
+
+ruff: black
+  uv run ruff check --fix {{PACKAGE_DIR}} {{TEST_FILES}}
 
 mypy: ruff
-	@poetry run mypy {{PACKAGE_DIR}}
-# TODO: Add {{TEST_FILES}} when time permits
+	@uv run mypy {{PACKAGE_DIR}} {{TEST_FILES}}
 
 lint: mypy
-	@poetry run flake8 {{PACKAGE_DIR}} {{TEST_FILES}}
+	@uv run flake8 {{PACKAGE_DIR}} {{TEST_FILES}}
 
 package:
-	@poetry run pip check
+	@uv pip check
 
 unit:
-	@poetry run pytest {{TEST_FILES}}
+	@uv run pytest {{TEST_FILES}}
 
 safety:
   #!/usr/bin/env bash
@@ -91,27 +82,41 @@ safety:
 nitpick:
 	@nitpick -p . check
 
-test: nitpick lint package unit
+imports:
+	@circular-import-detector {{PACKAGE_DIR}}
+
+test: imports nitpick lint package unit
 
 citest: lint package unit
 
 candidate: test
 
-poetry-update:
-	@poetry update --with dev
+uv-update:
+	@uv sync --upgrade
 
-update: poetry-update safety
+update: uv-update safety
 	@pre-commit-update-repo.sh
 
 build: version-sanity changelog-check
-	@poetry build
+	@uv build
 
-publish: clean build
+dev-build: version-sanity
+	@uv build
+
+publish: clean-build build
   #!/usr/bin/env bash
   set -euo pipefail
-  export POETRY_HTTP_BASIC_METAORG_USERNAME="${USER}"
-  export POETRY_HTTP_BASIC_METAORG_PASSWORD="$(wtfpass --db "$USER" show --plain pypi/metaorg)"
-  poetry publish --repository metaorg
+  export UV_PUBLISH_USERNAME="${USER}"
+  export UV_PUBLISH_PASSWORD="$(wtfpass --db "$USER" show --plain pypi/metaorg)"
+  uv publish "--index" metaorg
+  # manage-tag.sh -u v${{PROJECT_VERSION}} done with merge release
+
+dev-publish: clean-build dev-build
+  #!/usr/bin/env bash
+  set -euo pipefail
+  export UV_PUBLISH_USERNAME="${USER}"
+  export UV_PUBLISH_PASSWORD="$(wtfpass --db "$USER" show --plain pypi/metaorg)"
+  uv publish "--index" metaorg
 
 clean: clean-build clean-pyc clean-test ## remove all build, test, coverage and Python artifacts
 
@@ -135,6 +140,7 @@ clean-test: ## remove test and coverage artifacts
 	@rm -fr htmlcov/
 	@rm -fr .pytest_cache
 	@rm -fr .mypy_cache
+	@rm -fr .ruff_cache
 	@rm -fr .cache
 
 # vim: set ft=just ts=2 sw=2 et:
