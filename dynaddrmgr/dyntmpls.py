@@ -16,7 +16,6 @@ Misc variables:
 """
 
 import sys
-import types
 
 import click
 from dns.exception import DNSException
@@ -26,10 +25,8 @@ from dynaddrmgr.constants import VERSION
 from dynaddrmgr.foos import load_config_file
 from dynaddrmgr.tmplmgr import TemplateManager
 
-CONTEXT_SETTINGS = types.MappingProxyType({"help_option_names": ["-h", "--help"]})
 
-
-@click.command(context_settings=CONTEXT_SETTINGS)
+@click.command(context_settings={"help_option_names": ["-h", "--help"]})
 @click.option(
     "--config",
     "-c",

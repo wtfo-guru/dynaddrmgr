@@ -17,7 +17,6 @@ Misc variables:
 
 import sys
 import traceback
-import types
 from datetime import datetime
 
 import click
@@ -27,10 +26,8 @@ from dynaddrmgr.constants import VERSION
 from dynaddrmgr.foos import load_config_file
 from dynaddrmgr.ufw import UfwHandler
 
-CONTEXT_SETTINGS = types.MappingProxyType({"help_option_names": ["-h", "--help"]})
 
-
-@click.command(context_settings=CONTEXT_SETTINGS)
+@click.command(context_settings={"help_option_names": ["-h", "--help"]})
 @click.option(
     "--config",
     "-c",

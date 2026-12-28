@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - ruff linter support to Makefile, pre-commit
 - support python 3.14
+- support python 3.15
 
 ### Changed
 
