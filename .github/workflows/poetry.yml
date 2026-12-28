@@ -1,12 +1,15 @@
-name: Dynamic Address Manager CI
+# boiler_plate: workflows/github/poetry.yml
+# sync: true
+# version: 2
+---
+name: Workflow poetry python project
 # Run this job on pushes to `main`, and for pull requests. If you don't specify
 # `branches: [main], then this actions runs _twice_ on pull requests, which is
 # annoying.
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -18,11 +21,11 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  linux:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.11', '3.12', '3.13', '3.14']
+        python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']
 
     steps:
     - uses: extractions/setup-just@v4
@@ -56,8 +59,8 @@ jobs:
 
     # Upload coverage to codecov: https://codecov.io/
     - name: Upload coverage to Codecov
-      env:
-        CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       uses: codecov/codecov-action@v7
       with:
         files: ./coverage.xml
+...
+# vim: set ft=yml ts=2 sw=2 et:
